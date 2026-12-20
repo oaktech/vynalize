@@ -14,9 +14,11 @@ import AppShell from './components/AppShell';
 import RemoteControl from './components/RemoteControl';
 import ServerSettings from './components/ServerSettings';
 import QRPairing from './components/QRPairing';
+import { wrappedActive } from './components/wrapped/config';
 
 const Leaderboard = lazy(() => import('./components/Leaderboard'));
 const Privacy = lazy(() => import('./components/Privacy'));
+const Wrapped = lazy(() => import('./components/wrapped/Wrapped'));
 
 function StartScreen({ onStart }: { onStart: () => void }) {
   const micError = useStore((s) => s.micError);
@@ -48,6 +50,17 @@ function StartScreen({ onStart }: { onStart: () => void }) {
             <span>Music Videos</span>
           </div>
         </div>
+
+        {wrappedActive() && (
+          <a
+            href="/wrapped"
+            className="block mb-6 px-4 py-3 rounded-2xl text-left border border-[#ff3df2]/30 hover:border-[#ff3df2]/60 transition-colors"
+            style={{ background: 'linear-gradient(135deg, rgba(255,61,242,.14), rgba(242,166,90,.10))' }}
+          >
+            <span className="block text-[10px] uppercase tracking-[0.3em] text-[#ff3df2] mb-0.5">New · Year one</span>
+            <span className="block text-white/90 text-sm font-semibold">Vynalize Wrapped — see what the world spun →</span>
+          </a>
+        )}
 
         {micError && (
           <div className="mb-6 px-4 py-3 bg-red-500/10 border border-red-500/20 rounded-xl">
@@ -253,6 +266,14 @@ export default function App() {
     return (
       <Suspense fallback={<div className="w-screen h-screen bg-black" />}>
         <Leaderboard />
+      </Suspense>
+    );
+  }
+
+  if (path === '/wrapped') {
+    return (
+      <Suspense fallback={<div className="w-screen h-screen bg-black" />}>
+        <Wrapped />
       </Suspense>
     );
   }
