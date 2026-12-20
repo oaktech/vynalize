@@ -19,6 +19,7 @@ import { videoRouter } from './routes/video.js';
 import { searchRouter } from './routes/search.js';
 import { settingsRouter } from './routes/settings.js';
 import { leaderboardRouter } from './routes/leaderboard.js';
+import { wrappedRouter } from './routes/wrapped.js';
 import { authRouter } from './routes/auth.js';
 import { userRouter } from './routes/user.js';
 import { attachWebSocket } from './wsRelay.js';
@@ -128,6 +129,7 @@ async function start() {
   app.use('/api/search', searchRouter);
   app.use('/api/settings', localOnly, settingsRouter);
   app.use('/api/leaderboard', leaderboardRouter);
+  app.use('/api/wrapped', wrappedRouter);
   app.use('/api/update', localOnly, updateRouter);
 
   const logRateLimit = createRateLimit({

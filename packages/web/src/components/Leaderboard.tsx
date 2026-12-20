@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { wrappedActive } from './wrapped/config';
 
 const PERIODS = [
   { key: 'today', label: 'Today' },
@@ -190,6 +191,11 @@ export default function Leaderboard() {
           </a>
           <h1 className="text-2xl font-bold mt-1">Leaderboard</h1>
           <p className="text-white/40 text-sm mt-1">Most played across all sessions</p>
+          {wrappedActive() && (
+            <a href="/wrapped" className="inline-block mt-3 px-3 py-1.5 rounded-full text-xs font-semibold text-[#ff3df2] border border-[#ff3df2]/40 hover:bg-[#ff3df2]/10 transition-colors">
+              ✦ Vynalize Wrapped — year one
+            </a>
+          )}
         </div>
 
         {/* Sticky navigation */}

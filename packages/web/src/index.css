@@ -64,3 +64,26 @@ html {
     transform: scale(1);
   }
 }
+
+/* ---- Vynalize Wrapped ---- */
+@keyframes wr-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes wr-slide { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wr-spin { to { transform: rotate(360deg); } }
+@keyframes wr-progress { from { width: 0; } to { width: 100%; } }
+@keyframes wr-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes wr-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes wr-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes wr-blink { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.wr-rise { opacity: 0; animation: wr-rise 650ms cubic-bezier(.2,.8,.2,1) forwards; }
+.wr-slide { animation: wr-slide 400ms ease-out; }
+.wr-spin { animation: wr-spin 5s linear infinite; }
+.wr-spin-slow { animation: wr-spin 24s linear infinite; }
+.wr-progress { animation-name: wr-progress; animation-timing-function: linear; animation-fill-mode: forwards; }
+.wr-grow { transform-origin: left; animation: wr-grow 900ms cubic-bezier(.2,.8,.2,1) both; }
+.wr-grow-y { transform-origin: bottom; animation: wr-grow-y 800ms cubic-bezier(.2,.8,.2,1) both; }
+.wr-pop { animation: wr-pop 400ms ease-out both; }
+.wr-blink { animation: wr-blink 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .wr-rise, .wr-grow, .wr-grow-y, .wr-pop { animation-duration: 1ms; animation-delay: 0ms !important; }
+  .wr-spin, .wr-spin-slow, .wr-blink { animation: none; }
+}
