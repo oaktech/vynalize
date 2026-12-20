@@ -3,6 +3,8 @@ import { SLIDES } from './slides';
 import { DEMO_DATA } from './demoData';
 import { wrappedActive } from './config';
 import type { WrappedData } from './types';
+import { cardSpec } from './shareSpec';
+import { shareCard } from './shareCard';
 
 const SLIDE_MS = 8000;
 
@@ -41,6 +43,8 @@ export default function Wrapped() {
   const [tick, setTick] = useState(0); // restarts the progress animation
   const holdTimer = useRef<number | null>(null);
   const held = useRef(false);
+  const [sharing, setSharing] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const go = useCallback((n: number) => {
     setIdx(Math.min(Math.max(n, 0), SLIDES.length - 1));
@@ -48,10 +52,10 @@ export default function Wrapped() {
   }, []);
 
   useEffect(() => {
-    if (paused || !data || idx >= SLIDES.length - 1) return;
+    if (paused || sharing || !data || idx >= SLIDES.length - 1) return;
     const t = window.setTimeout(() => go(idx + 1), SLIDE_MS);
     return () => window.clearTimeout(t);
-  }, [idx, paused, data, tick, go]);
+  }, [idx, paused, sharing, data, tick, go]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,6 +70,20 @@ export default function Wrapped() {
   if (!data) return <div className="w-screen h-dvh" style={{ background: '#0d0806' }} />;
 
   const slide = SLIDES[idx];
+
+  const share = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const r = await shareCard(cardSpec(slide.id, data, slide.accent), slide.id);
+      if (r === 'downloaded') setToast('Image saved');
+    } catch {
+      setToast("Couldn't make the image");
+    } finally {
+      setSharing(false);
+      window.setTimeout(() => setToast(null), 2200);
+    }
+  };
 
   const down = () => {
     held.current = false;
@@ -100,7 +118,15 @@ export default function Wrapped() {
             </div>
           ))}
         </div>
-        <a href="/" aria-label="Close" className="absolute top-7 right-4 z-30 text-[#f7ecd9]/50 hover:text-[#f7ecd9] text-xl leading-none">✕</a>
+        <div className="absolute top-7 right-4 z-30 flex items-center gap-4 text-[#f7ecd9]/60">
+          <button onClick={share} disabled={sharing} aria-label="Share this slide" className="hover:text-[#f7ecd9] disabled:opacity-40 transition-colors">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7" /><path d="M16 6l-4-4-4 4" /><path d="M12 2v13" /></svg>
+          </button>
+          <a href="/" aria-label="Close" className="hover:text-[#f7ecd9] text-xl leading-none">✕</a>
+        </div>
+        {toast && (
+          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-[#f7ecd9] text-black text-sm font-semibold wr-rise">{toast}</div>
+        )}
 
         {/* tap layer */}
         <div className="absolute inset-0 z-10" onPointerDown={down} onPointerUp={up}
