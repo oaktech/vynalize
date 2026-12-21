@@ -12,10 +12,10 @@ function reducedMotion(): boolean {
  * A real Vynalize visualizer, fed by synthetic audio, dimmed behind a slide.
  * Cross-fades when the mode changes; renders nothing for reduced-motion / low-power.
  */
-export default function Backdrop({ mode, accent, opacity = 0.6 }: { mode: VisualizerMode; accent: string; opacity?: number }) {
+export default function Backdrop({ mode, accent, opacity = 0.6, synthetic = true }: { mode: VisualizerMode; accent: string; opacity?: number; synthetic?: boolean }) {
   const off = reducedMotion() || isLowPower();
 
-  useEffect(() => (off ? undefined : startSyntheticAudio()), [off]);
+  useEffect(() => (off || !synthetic ? undefined : startSyntheticAudio()), [off, synthetic]);
 
   // mount the new mode on top, fade it in, then retire the old one
   const [layers, setLayers] = useState<{ mode: VisualizerMode; key: number }[]>([{ mode, key: 0 }]);
