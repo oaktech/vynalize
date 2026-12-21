@@ -12,7 +12,7 @@ function reducedMotion(): boolean {
  * A real Vynalize visualizer, fed by synthetic audio, dimmed behind a slide.
  * Cross-fades when the mode changes; renders nothing for reduced-motion / low-power.
  */
-export default function Backdrop({ mode, accent, opacity = 0.6, synthetic = true }: { mode: VisualizerMode; accent: string; opacity?: number; synthetic?: boolean }) {
+export default function Backdrop({ mode, accent, opacity = 0.6, synthetic = true, shiftY = 0 }: { mode: VisualizerMode; accent: string; opacity?: number; synthetic?: boolean; shiftY?: number }) {
   const off = reducedMotion() || isLowPower();
 
   useEffect(() => (off || !synthetic ? undefined : startSyntheticAudio()), [off, synthetic]);
@@ -30,7 +30,7 @@ export default function Backdrop({ mode, accent, opacity = 0.6, synthetic = true
         const Viz = components[l.mode];
         const top = i === layers.length - 1;
         return (
-          <div key={l.key} className="absolute inset-0 wr-viz" style={{ opacity: top ? opacity : 0, transition: 'opacity 700ms' }}>
+          <div key={l.key} className="absolute inset-0 wr-viz" style={{ opacity: top ? opacity : 0, transition: 'opacity 700ms', transform: shiftY ? `translateY(${shiftY}%)` : undefined }}>
             <Suspense fallback={null}>{Viz && <Viz accentColor={accent} />}</Suspense>
           </div>
         );

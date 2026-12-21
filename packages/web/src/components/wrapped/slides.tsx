@@ -10,6 +10,8 @@ export interface Slide {
   viz: VisualizerMode; // real visualizer playing behind the slide
   vizOpacity?: number; // dim it where text is dense (default 0.6)
   energy: number;      // soundtrack layers 0-4 (see score.ts)
+  vizShift?: number;   // nudge the backdrop up (% of height) to make room for text
+  align?: 'end';       // bottom-align the text so a centered visual (the logo) stays clear
   crash?: boolean;     // cymbal crash as the slide lands
   render: (d: WrappedData) => ReactNode;
 }
@@ -96,7 +98,7 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'numbers', accent: '#36f1ff', viz: 'nebula', vizOpacity: 0.45, energy: 1,
+    id: 'numbers', accent: '#36f1ff', viz: 'radial', vizOpacity: 0.4, energy: 1,
     bg: 'linear-gradient(160deg, #2b1608 0%, #120a06 70%)',
     render: (d) => <BigNumber d={d} accent="#36f1ff" />,
   },
@@ -255,7 +257,7 @@ export const SLIDES: Slide[] = [
     },
   },
   {
-    id: 'traveled', accent: '#36f1ff', viz: 'nebula', vizOpacity: 0.3, energy: 3,
+    id: 'traveled', accent: '#36f1ff', viz: 'synthwave', vizOpacity: 0.4, energy: 3,
     bg: 'linear-gradient(160deg, #0f2a33 0%, #0a1114 55%, #0d0806 100%)',
     render: (d) => (
       <>
@@ -330,7 +332,7 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'weird', accent: '#b6ff3d', viz: 'vitals', vizOpacity: 0.4, energy: 2,
+    id: 'weird', accent: '#b6ff3d', viz: 'starrynight', vizOpacity: 0.4, energy: 2,
     bg: 'linear-gradient(165deg, #1f2a0c 0%, #0e1008 60%, #0d0806 100%)',
     render: (d) => (
       <>
@@ -352,11 +354,10 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'outro', accent: '#ff3df2', viz: 'vynalize', energy: 3,
+    id: 'outro', accent: '#ff3df2', viz: 'vynalize', vizShift: -15, align: 'end', energy: 3,
     bg: 'radial-gradient(ellipse at 50% 30%, #4a1d33 0%, #1a0b10 55%, #0d0806 100%)',
     render: (d) => (
       <div className="flex flex-col items-center text-center">
-        <div style={{ height: 'clamp(190px, 34vh, 300px)' }} />
         <Rise i={2}><Big>Here's to<br />year two.</Big></Rise>
         <Rise i={3}><p className={`${dim} mt-4 max-w-xs`}>Thanks for spinning with us, from {d.totals.countries} countries and counting.</p></Rise>
         <Rise i={5} className="mt-8 flex flex-wrap justify-center gap-3">

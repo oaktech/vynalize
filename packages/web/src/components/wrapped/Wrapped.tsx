@@ -158,7 +158,7 @@ export default function Wrapped() {
     <div className="w-screen h-dvh flex items-center justify-center bg-[#0d0806] overflow-hidden select-none">
       <div className="relative h-full w-full max-w-[460px] sm:max-h-[860px] sm:rounded-3xl overflow-hidden font-display"
         style={{ background: slide.bg, transition: 'background 600ms' }}>
-        {live && <Backdrop mode={slide.viz} accent={slide.accent} opacity={slide.vizOpacity} synthetic={!music.current} />}
+        {live && <Backdrop mode={slide.viz} accent={slide.accent} opacity={slide.vizOpacity} synthetic={!music.current} shiftY={slide.vizShift} />}
 
         {/* progress segments */}
         <div className="absolute top-3 left-3 right-3 z-20 flex gap-1">
@@ -202,7 +202,7 @@ export default function Wrapped() {
           onPointerLeave={() => { if (holdTimer.current) window.clearTimeout(holdTimer.current); setPaused(false); }} />
 
         {/* content */}
-        <div key={slide.id} className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-center px-7 pt-12 pb-10 overflow-y-auto wr-slide [text-shadow:0_1px_14px_rgba(0,0,0,.55)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto"
+        <div key={slide.id} className={`absolute inset-0 z-20 pointer-events-none flex flex-col ${slide.align === 'end' ? 'justify-end pb-14' : 'justify-center pb-10'} px-7 pt-12 overflow-y-auto wr-slide [text-shadow:0_1px_14px_rgba(0,0,0,.55)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
           onClick={(e) => { if ((e.target as HTMLElement).closest('[data-replay]')) go(0); }}>
           {slide.render(data)}
         </div>
