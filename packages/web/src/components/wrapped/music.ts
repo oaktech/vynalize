@@ -1,12 +1,24 @@
 import { audioRef } from '../../utils/perfConfig';
 import type { AudioFeatures } from '../../types';
-import { BPM, STEP_SEC, STEPS_PER_BAR, createGraph, crash, needleDrop, playStep, startCrackle, type Graph } from './score';
+import { BARS, BPM, LOOP_FROM, SLOT_BARS, STEP_SEC, STEPS_PER_BAR, createGraph, needleDrop, playStep, startCrackle, type Graph } from './score';
 
 const LOOKAHEAD = 0.18; // seconds scheduled ahead
 const TICK_MS = 40;
 const BINS = 1024;
 
-export interface Section { energy: number; crash?: boolean }
+/** One second of silence as a WAV blob URL. */
+function silentWavUrl(): string {
+  const rate = 8000, n = rate;
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const w = (o: number, str: string) => [...str].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  w(36, 'data'); v.setUint32(40, n, true);
+  new Uint8Array(buf, 44).fill(128); // 8-bit PCM silence
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
 
 /**
  * Live player for the Wrapped score. Also publishes the real, analysed signal
@@ -19,18 +31,37 @@ export class Music {
   private analyser: AnalyserNode;
   private timer = 0;
   private raf = 0;
-  private step = 0;
+  private bar = 0;
+  private s = 0;
   private next = 0;
-  private energy = 0;
-  private pending: Section | null = null;
+  private pendingSlot: number | null = null;
   private beats: number[] = [];
+  private barStarts: { t: number; bar: number }[] = [];
   private stopCrackle: (() => void) | null = null;
   private freq = new Uint8Array(BINS);
   private time = new Uint8Array(BINS * 2);
+  private keepAlive: HTMLAudioElement | null = null;
+  private keepAliveUrl = '';
 
   constructor() {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) throw new Error('Web Audio unavailable');
+    // iPhones silence Web Audio when the ringer switch is off (it counts as "ambient" sound).
+    // Declaring this page as media playback — and keeping a silent <audio> element playing —
+    // makes the browser treat it like a video, which ignores the switch.
+    try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = 'playback';
+    } catch { /* unsupported */ }
+    try {
+      this.keepAliveUrl = silentWavUrl();
+      const el = document.createElement('audio');
+      el.setAttribute('playsinline', '');
+      el.loop = true;
+      el.src = this.keepAliveUrl;
+      void el.play().catch(() => { /* still fine: Web Audio plays on non-iOS */ });
+      this.keepAlive = el;
+    } catch { /* ignore */ }
     this.ctx = new Ctor();
     this.mute = this.ctx.createGain();
     this.mute.connect(this.ctx.destination);
@@ -41,24 +72,40 @@ export class Music {
     this.g.master.connect(this.analyser); // tapped before the mute, so visuals still move
   }
 
-  /** Must be called from a user gesture. */
-  async start(muted: boolean, first: Section) {
+  /**
+   * Must be called from a user gesture. Resolves with how many ms until bar 0
+   * begins, so the story can start its slide timer on the downbeat.
+   */
+  async start(muted: boolean): Promise<number> {
     await this.ctx.resume();
     this.setMuted(muted, true);
     const t0 = this.ctx.currentTime + 0.08;
     this.stopCrackle = startCrackle(this.g, t0);
     needleDrop(this.g, t0);
-    this.energy = first.energy;
-    this.next = t0 + 0.5; // a beat of surface noise before the groove
-    this.step = 0;
+    this.next = t0 + 0.4; // a beat of surface noise, then the groove
+    this.bar = 0; this.s = 0;
     this.timer = window.setInterval(() => this.schedule(), TICK_MS);
     this.schedule();
     this.raf = requestAnimationFrame(this.analyse);
+    return Math.max(0, (this.next - this.ctx.currentTime) * 1000);
   }
 
-  setSection(s: Section) { this.pending = s; }
+  /** The story moved to this slide: jump the music to its four bars on the next beat (no-op if already there). */
+  setSlide(slide: number) { this.pendingSlot = slide; }
+
+  /** The bar currently audible (for tests and debugging). */
+  playingBar(): number {
+    const now = this.ctx.currentTime;
+    let bar = 0;
+    for (const b of this.barStarts) if (b.t <= now) bar = b.bar;
+    return bar;
+  }
 
   setMuted(m: boolean, immediate = false) {
+    if (!m) { // coming from a tap: make sure the audio session and context are awake
+      void this.keepAlive?.play().catch(() => {});
+      void this.ctx.resume();
+    }
     const t = this.ctx.currentTime;
     this.mute.gain.cancelScheduledValues(t);
     if (immediate) this.mute.gain.setValueAtTime(m ? 0 : 1, t);
@@ -72,21 +119,30 @@ export class Music {
     window.clearInterval(this.timer);
     cancelAnimationFrame(this.raf);
     this.stopCrackle?.();
+    if (this.keepAlive) { this.keepAlive.pause(); this.keepAlive.removeAttribute('src'); this.keepAlive.load(); }
+    if (this.keepAliveUrl) URL.revokeObjectURL(this.keepAliveUrl);
     audioRef.features = null; audioRef.isBeat = false; audioRef.bpm = 0;
     void this.ctx.close();
   }
 
   private schedule() {
     while (this.next < this.ctx.currentTime + LOOKAHEAD) {
-      if (this.step % 4 === 0 && this.pending) { // section changes land on the beat
-        this.energy = this.pending.energy;
-        if (this.pending.crash) crash(this.g, this.next);
-        this.pending = null;
+      if (this.s % 4 === 0 && this.pendingSlot !== null) { // jumps land on a beat
+        const slot = Math.min(this.pendingSlot, BARS / SLOT_BARS - 1);
+        this.pendingSlot = null;
+        if (Math.floor(this.bar / SLOT_BARS) !== slot) { this.bar = slot * SLOT_BARS; this.s = 0; }
       }
-      playStep(this.g, this.step, this.next, this.energy);
-      if (this.step % 4 === 0) this.beats.push(this.next);
-      this.step++;
+      if (this.s === 0) {
+        this.barStarts.push({ t: this.next, bar: this.bar });
+        if (this.barStarts.length > 12) this.barStarts.shift();
+      }
+      playStep(this.g, this.bar, this.s, this.next);
+      if (this.s % 4 === 0) this.beats.push(this.next);
       this.next += STEP_SEC;
+      if (++this.s === STEPS_PER_BAR) {
+        this.s = 0;
+        this.bar = this.bar + 1 >= BARS ? LOOP_FROM : this.bar + 1; // the last slide loops its four bars
+      }
     }
   }
 
@@ -126,4 +182,3 @@ export function createMusic(): Music | null {
   try { return new Music(); } catch { return null; }
 }
 
-export { STEPS_PER_BAR };
