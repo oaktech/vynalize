@@ -7,11 +7,12 @@ import { cardSpec } from './shareSpec';
 import { shareCard } from './shareCard';
 import Backdrop from './Backdrop';
 import { createMusic, type Music } from './music';
-import { SLOT_BARS, SLOT_MS } from './score';
+import { INTRO_SKIP_BARS, SLOT_BARS, SLOT_MS } from './score';
 import { Vinyl } from './parts';
 
 // one slide = exactly four bars of the soundtrack, so slides and music stay locked together
 const SLIDE_MS = SLOT_MS;
+const FIRST_MS = Math.round(SLIDE_MS * (SLOT_BARS - INTRO_SKIP_BARS) / SLOT_BARS); // the title slide starts mid-slot
 
 function useWrappedData() {
   const [data, setData] = useState<WrappedData | null>(null);
@@ -103,8 +104,12 @@ export default function Wrapped() {
   }, [live, idx, halted, data, go]);
 
   // Without sound there is no music clock: a pausable timer banks the time left when paused.
-  const clock = useRef({ startedAt: 0, remaining: SLIDE_MS });
-  useEffect(() => { clock.current = { startedAt: 0, remaining: SLIDE_MS }; }, [idx, tick]);
+  // first pass over the title slide is short (the music starts two bars in)
+  const [intro, setIntro] = useState(true);
+  useEffect(() => { if (idx !== 0) setIntro(false); }, [idx]);
+  const slideMs = idx === 0 && intro ? FIRST_MS : SLIDE_MS;
+  const clock = useRef({ startedAt: 0, remaining: FIRST_MS });
+  useEffect(() => { clock.current = { startedAt: 0, remaining: slideMs }; }, [idx, tick]);
   useEffect(() => {
     if (!live || music.current || halted || !data || idx >= SLIDES.length - 1) return;
     clock.current.startedAt = performance.now();
@@ -205,7 +210,7 @@ export default function Wrapped() {
                 style={{
                   height: '100%', background: slide.accent,
                   width: i < idx ? '100%' : i === idx ? undefined : '0%',
-                  animationDuration: `${SLIDE_MS}ms`,
+                  animationDuration: `${i === idx ? slideMs : SLIDE_MS}ms`,
                   animationPlayState: halted ? 'paused' : 'running',
                 }}
               />

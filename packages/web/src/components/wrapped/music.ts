@@ -1,6 +1,6 @@
 import { audioRef } from '../../utils/perfConfig';
 import type { AudioFeatures } from '../../types';
-import { BARS, BPM, LOOP_FROM, SLOT_BARS, STEP_SEC, STEPS_PER_BAR, createGraph, needleDrop, playStep, startCrackle, type Graph } from './score';
+import { BARS, BPM, INTRO_SKIP_BARS, LOOP_FROM, SLOT_BARS, STEP_SEC, STEPS_PER_BAR, createGraph, needleDrop, playStep, startCrackle, type Graph } from './score';
 
 const LOOKAHEAD = 0.45; // seconds scheduled ahead — a busy frame can't make notes late
 const TICK_MS = 25;
@@ -83,7 +83,7 @@ export class Music {
     this.stopCrackle = startCrackle(this.g, t0);
     needleDrop(this.g, t0);
     this.next = t0 + 0.4; // a beat of surface noise, then the groove
-    this.bar = 0; this.s = 0;
+    this.bar = INTRO_SKIP_BARS; this.s = 0;
     this.timer = window.setInterval(() => this.schedule(), TICK_MS);
     this.schedule();
     this.raf = requestAnimationFrame(this.analyse);
