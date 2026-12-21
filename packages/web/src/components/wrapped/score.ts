@@ -18,6 +18,8 @@ export const BARS = 52; // 13 slides x 4 bars
 export const LOOP_FROM = 48; // the last slide loops its own four bars
 /** How long one slide lasts so slides and music stay locked together. */
 export const SLOT_MS = Math.round(SLOT_BARS * STEPS_PER_BAR * STEP_SEC * 1000);
+/** The first spin starts two bars in, so the title slide lasts ~4s instead of ~8.5s. */
+export const INTRO_SKIP_BARS = 2;
 const SWING = 0.2; // off-beat 16ths land a fifth of a step late
 
 /**
