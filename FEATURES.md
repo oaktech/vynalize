@@ -232,3 +232,12 @@ Twelve built-in visualizations, all reactive to live audio:
 
 - RapidAPI Shazam (apidojo) integration for higher accuracy and richer metadata
 - Seasonal visualizer screens (e.g. snowfall for winter, cherry blossoms for spring, fireflies for summer, falling leaves for autumn)
+
+## Vynalize Wrapped (limited run)
+
+- Story-style year-one recap at `/wrapped` (Dec 20, 2026 – Jan 15, 2027; window set in `components/wrapped/config.ts`)
+- Community-wide aggregates from `GET /api/wrapped` (cached hourly); falls back to seeded demo numbers without a database (`?demo` forces them)
+- Original generated soundtrack ("The First Spin": warm vinyl-crackle funk, 108 BPM, Web Audio — no samples or licensing) behind a "Drop the needle" start screen; it builds in layers with the story and has a mute button
+- Real visualizers play behind each slide, driven by the live soundtrack (or a synthetic signal when sound is off or unsupported); disabled for reduced-motion and low-power mode
+- Per-slide share cards (1080x1920 PNG) via the native share sheet or download
+- Start screen and leaderboard links disappear automatically after the window closes

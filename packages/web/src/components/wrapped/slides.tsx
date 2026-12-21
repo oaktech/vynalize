@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react';
 import type { WrappedData } from './types';
+import type { VisualizerMode } from '../../types';
 import { Art, Big, Kicker, Rise, Vinyl, countryName, flag, fmt, longDate, useCountUp } from './parts';
 
 export interface Slide {
   id: string;
   bg: string;       // CSS background
   accent: string;   // neon accent
+  viz: VisualizerMode; // real visualizer playing behind the slide
+  vizOpacity?: number; // dim it where text is dense (default 0.6)
+  energy: number;      // soundtrack layers 0-4 (see score.ts)
+  crash?: boolean;     // cymbal crash as the slide lands
   render: (d: WrappedData) => ReactNode;
 }
 
@@ -78,7 +83,7 @@ const GENRE_COLORS = ['#ff3df2', '#f2a65a', '#36f1ff', '#e4572e', '#b6ff3d', '#a
 
 export const SLIDES: Slide[] = [
   {
-    id: 'intro', accent: '#ff3df2',
+    id: 'intro', accent: '#ff3df2', viz: 'radial', energy: 0,
     bg: 'radial-gradient(ellipse at 50% 30%, #4a1d33 0%, #1a0b10 55%, #0d0806 100%)',
     render: (d) => (
       <div className="flex flex-col items-center text-center">
@@ -91,12 +96,12 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'numbers', accent: '#36f1ff',
+    id: 'numbers', accent: '#36f1ff', viz: 'nebula', vizOpacity: 0.45, energy: 1,
     bg: 'linear-gradient(160deg, #2b1608 0%, #120a06 70%)',
     render: (d) => <BigNumber d={d} accent="#36f1ff" />,
   },
   {
-    id: 'first', accent: '#f2a65a',
+    id: 'first', accent: '#f2a65a', viz: 'starrynight', energy: 1,
     bg: 'linear-gradient(170deg, #3b2412 0%, #150d08 75%)',
     render: (d) => (
       <>
@@ -115,7 +120,7 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'top-songs', accent: '#ff3df2',
+    id: 'top-songs', accent: '#ff3df2', viz: 'spectrum', vizOpacity: 0.28, energy: 2,
     bg: 'linear-gradient(165deg, #3a1228 0%, #130a0d 75%)',
     render: (d) => {
       const rest = d.topSongs.slice(1, 5);
@@ -145,7 +150,7 @@ export const SLIDES: Slide[] = [
     },
   },
   {
-    id: 'number-one', accent: '#ffd23d',
+    id: 'number-one', accent: '#ffd23d', viz: 'radical', energy: 4, crash: true,
     bg: 'radial-gradient(ellipse at 50% 35%, #5a2a10 0%, #1b0e08 60%, #0d0806 100%)',
     render: (d) => {
       const s = d.topSongs[0];
@@ -163,7 +168,7 @@ export const SLIDES: Slide[] = [
     },
   },
   {
-    id: 'artists', accent: '#36f1ff',
+    id: 'artists', accent: '#36f1ff', viz: 'synthwave', energy: 3,
     bg: 'linear-gradient(160deg, #123036 0%, #0a1114 40%, #0d0806 100%)',
     render: (d) => {
       const [top, ...rest] = d.topArtists;
@@ -192,7 +197,7 @@ export const SLIDES: Slide[] = [
     },
   },
   {
-    id: 'genres', accent: '#b6ff3d',
+    id: 'genres', accent: '#b6ff3d', viz: 'mycelium', energy: 3,
     bg: 'linear-gradient(170deg, #1f2a0c 0%, #0f1008 55%, #0d0806 100%)',
     render: (d) => {
       const g = d.topGenres;
@@ -222,7 +227,7 @@ export const SLIDES: Slide[] = [
     },
   },
   {
-    id: 'world', accent: '#ff7a90',
+    id: 'world', accent: '#ff7a90', viz: 'starrynight', vizOpacity: 0.45, energy: 3,
     bg: 'linear-gradient(165deg, #3a1520 0%, #140a0c 70%)',
     render: (d) => {
       const max = d.topCountries[0]?.plays || 1;
@@ -250,7 +255,7 @@ export const SLIDES: Slide[] = [
     },
   },
   {
-    id: 'traveled', accent: '#36f1ff',
+    id: 'traveled', accent: '#36f1ff', viz: 'nebula', vizOpacity: 0.3, energy: 3,
     bg: 'linear-gradient(160deg, #0f2a33 0%, #0a1114 55%, #0d0806 100%)',
     render: (d) => (
       <>
@@ -275,7 +280,7 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'rhythm', accent: '#f2a65a',
+    id: 'rhythm', accent: '#f2a65a', viz: 'spectrum', vizOpacity: 0.22, energy: 2,
     bg: 'linear-gradient(170deg, #34200e 0%, #140d07 70%)',
     render: (d) => {
       const max = Math.max(1, ...d.months.map((m) => m.plays));
@@ -301,15 +306,22 @@ export const SLIDES: Slide[] = [
     },
   },
   {
-    id: 'peak', accent: '#ffd23d',
+    id: 'peak', accent: '#ffd23d', viz: 'radial', energy: 4, crash: true,
     bg: 'radial-gradient(ellipse at 50% 40%, #4d2a0a 0%, #170d06 65%)',
     render: (d) => (
       <div className="text-center">
         <Rise><Kicker color="#ffd23d">Biggest day ever</Kicker></Rise>
         <Rise i={1}>
-          <div className="font-black leading-none text-[#ffd23d]" style={{ fontSize: 'clamp(2.8rem, 14vw, 5.5rem)', textShadow: '0 0 40px #ffd23d66' }}>
-            {longDate(d.peak.day)}
-          </div>
+          {(() => {
+            // month over day, so even "September 30" fits a phone-width slide
+            const [month, day] = longDate(d.peak.day).split(' ');
+            return (
+              <div className="text-[#ffd23d]" style={{ textShadow: '0 0 40px #ffd23d66' }}>
+                <div className="font-black uppercase tracking-[0.12em] leading-none" style={{ fontSize: 'clamp(1.6rem, 8vw, 2.4rem)' }}>{month}</div>
+                <div className="font-black leading-[0.9]" style={{ fontSize: 'clamp(5rem, 28vw, 9rem)' }}>{day}</div>
+              </div>
+            );
+          })()}
         </Rise>
         <Rise i={2}><p className="text-xl mt-4 text-[#f7ecd9]"><b>{fmt(d.peak.plays)}</b> spins in a single day.</p></Rise>
         <Rise i={4}><p className={`${dim} mt-6`}>The song of the day was</p></Rise>
@@ -318,7 +330,7 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'weird', accent: '#b6ff3d',
+    id: 'weird', accent: '#b6ff3d', viz: 'vitals', vizOpacity: 0.4, energy: 2,
     bg: 'linear-gradient(165deg, #1f2a0c 0%, #0e1008 60%, #0d0806 100%)',
     render: (d) => (
       <>
@@ -340,12 +352,12 @@ export const SLIDES: Slide[] = [
     ),
   },
   {
-    id: 'outro', accent: '#ff3df2',
+    id: 'outro', accent: '#ff3df2', viz: 'vynalize', energy: 3,
     bg: 'radial-gradient(ellipse at 50% 30%, #4a1d33 0%, #1a0b10 55%, #0d0806 100%)',
     render: (d) => (
       <div className="flex flex-col items-center text-center">
-        <Rise><Vinyl art={d.topSongs[0]?.albumArtUrl ?? null} size={190} accent="#ff3df2" /></Rise>
-        <Rise i={2}><Big className="mt-6">Here's to<br />year two.</Big></Rise>
+        <div style={{ height: 'clamp(190px, 34vh, 300px)' }} />
+        <Rise i={2}><Big>Here's to<br />year two.</Big></Rise>
         <Rise i={3}><p className={`${dim} mt-4 max-w-xs`}>Thanks for spinning with us, from {d.totals.countries} countries and counting.</p></Rise>
         <Rise i={5} className="mt-8 flex flex-wrap justify-center gap-3">
           <a href="/" className="px-5 py-2.5 rounded-full bg-[#ff3df2] text-black font-bold text-sm">Start listening</a>
