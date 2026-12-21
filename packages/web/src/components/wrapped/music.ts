@@ -2,8 +2,8 @@ import { audioRef } from '../../utils/perfConfig';
 import type { AudioFeatures } from '../../types';
 import { BARS, BPM, LOOP_FROM, SLOT_BARS, STEP_SEC, STEPS_PER_BAR, createGraph, needleDrop, playStep, startCrackle, type Graph } from './score';
 
-const LOOKAHEAD = 0.18; // seconds scheduled ahead
-const TICK_MS = 40;
+const LOOKAHEAD = 0.45; // seconds scheduled ahead — a busy frame can't make notes late
+const TICK_MS = 25;
 const BINS = 1024;
 
 /** One second of silence as a WAV blob URL. */
