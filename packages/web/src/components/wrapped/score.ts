@@ -1,21 +1,16 @@
 /**
  * "The First Spin" — the original, procedurally generated soundtrack for Wrapped.
- * Disco-funk at 118 BPM with a warm vinyl-crackle bed. No samples, no licensing.
+ * Swung funk at 112 BPM with a warm vinyl-crackle bed. No samples, no licensing.
  *
  * The piece is a 52-bar timeline and every Wrapped slide owns exactly four bars
- * (one "slot"), so the arrangement lands on the story by design:
- *
- *   slides 0-2   intro, layering up
- *   slide  3     build 1 (snare roll, riser) → a silent beat
- *   slides 4-7   DROP 1  (the first drop is on "Song of the year")
- *   slide  8     breakdown
- *   slide  9     build 2 → a silent beat
- *   slides 10-12 DROP 2  (the big one is on "Biggest day"; the last slide loops)
+ * (one "slot"). The groove starts in the very first bar and never stops: each slot
+ * has an energy level (1-6) that adds or removes layers, and slide changes are
+ * marked with crashes, risers and snare fills — never silence.
  *
  * Everything takes a BaseAudioContext, so it plays live (AudioContext) or renders
  * offline (OfflineAudioContext) for previews and checks.
  */
-export const BPM = 118;
+export const BPM = 112;
 export const STEP_SEC = 60 / BPM / 4; // one 16th note
 export const STEPS_PER_BAR = 16;
 export const SLOT_BARS = 4; // bars per slide
@@ -23,33 +18,20 @@ export const BARS = 52; // 13 slides x 4 bars
 export const LOOP_FROM = 48; // the last slide loops its own four bars
 /** How long one slide lasts so slides and music stay locked together. */
 export const SLOT_MS = Math.round(SLOT_BARS * STEPS_PER_BAR * STEP_SEC * 1000);
+const SWING = 0.2; // off-beat 16ths land a fifth of a step late
 
-/** Bars where a drop slams in (impact + silent beat before). Tests tie these to slides. */
-export const DROP_BARS = [16, 40] as const;
+/**
+ * Energy per slide (1-6). 1 pad+shaker · 2 +kick, bass · 3 +clap, wah, open hats ·
+ * 4 +ghost snares · 5 +brass hits · 6 full band. Peaks on "Song of the year" and "Biggest day".
+ */
+export const LEVELS = [2, 2, 3, 3, 5, 4, 4, 5, 3, 4, 6, 5, 5] as const;
+export const levelOf = (bar: number) => LEVELS[Math.min(LEVELS.length - 1, Math.floor(bar / SLOT_BARS))];
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-// Am7 | Dm7 | G7 | Cmaj7  (a vi–ii–V–I turnaround)
-const CHORDS = [[57, 60, 64, 67], [57, 60, 62, 65], [55, 59, 62, 65], [55, 59, 60, 64]];
-const ROOTS = [45, 50, 43, 48];
-
-// the two-bar hook, played at the end of each four-bar phrase
-const HOOK_A: Record<number, number> = { 0: 81, 3: 76, 6: 79, 8: 76, 10: 74, 12: 76 };
-const HOOK_B: Record<number, number> = { 0: 81, 3: 84, 6: 81, 8: 79, 10: 76, 12: 79, 14: 81 };
-const HOOK_BARS: Record<number, Record<number, number>> = {
-  18: HOOK_A, 19: HOOK_B, 26: HOOK_A, 27: HOOK_B, 30: HOOK_A, 31: HOOK_B, // drop 1
-  42: HOOK_A, 43: HOOK_B, 46: HOOK_A, 47: HOOK_B, 50: HOOK_A, 51: HOOK_B, // drop 2
-};
-
-export type Section = 'intro' | 'build' | 'drop' | 'break';
-export function sectionOf(bar: number): Section {
-  if (bar < 12) return 'intro';
-  if (bar < 16) return 'build';
-  if (bar < 32) return 'drop';
-  if (bar < 36) return 'break';
-  if (bar < 40) return 'build';
-  return 'drop';
-}
+// A7 | F#7 | A7 | G#dim — a funky vamp, one chord per bar
+const CHORDS = [[57, 60, 64, 67], [54, 57, 60, 64], [57, 60, 64, 67], [56, 59, 62, 64]];
+const ROOTS = [45, 50, 45, 40];
 
 export interface Graph {
   ctx: BaseAudioContext;
@@ -226,116 +208,68 @@ export function needleDrop(g: Graph, t: number) {
 
 // ── the score ──────────────────────────────────────────────────────────────
 
-/** Accelerating snare roll across the last two bars of a build. */
-function snareRoll(g: Graph, t: number, bar: number, s: number, rollFrom: number) {
-  if (bar === rollFrom && s % 4 === 0) snare(g, t, 0.45);
-  if (bar === rollFrom + 1) {
-    if (s < 8 && s % 2 === 0) snare(g, t, 0.63);
-    else if (s >= 8 && s < 12) snare(g, t, 0.68 + (s - 8) * 0.07);
-  }
+function tom(g: Graph, t: number, f: number, vol = 1) {
+  const o = g.ctx.createOscillator(), a = g.ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.12);
+  env(a, t, 0.7 * vol, 0.002, 0.28);
+  o.connect(a); route(g, a); o.start(t); o.stop(t + 0.4);
 }
 
-/** Pull the whole mix down for the final beat of a build, then slam it back at the drop. */
-function suckBack(g: Graph, t: number) {
-  const dropAt = t + 4 * STEP_SEC;
-  const p = g.bus.gain;
-  p.setValueAtTime(0.9, t - 0.01);
-  p.linearRampToValueAtTime(0.05, t + 0.02);
-  p.setValueAtTime(0.05, dropAt - 0.004);
-  p.setValueAtTime(0.9, dropAt - 0.002);
-}
+const crash = (g: Graph, t: number) => noiseHit(g, t, 'highpass', 5500, 0.26, 1.5, 0.6);
+
+// slap-bass line: [step, semitones above root, length in steps, volume]
+const BASS_LINE: [number, number, number, number][] = [
+  [0, 0, 2.2, 0.26], [2, 12, 0.6, 0.15], [3, 0, 0.5, 0.1], [6, 7, 1, 0.17],
+  [8, 0, 1.6, 0.24], [10, 12, 0.6, 0.15], [11, 10, 0.5, 0.12], [14, 7, 1.2, 0.17],
+];
 
 /**
  * Schedule one 16th-note step of the timeline. `bar` is the global bar (0..51),
- * `s` the step inside it (0..15), `t` the audio-clock time to play it.
+ * `s` the step inside it (0..15), `t` the audio-clock time of the (unswung) step.
  */
-export function playStep(g: Graph, bar: number, s: number, t: number) {
+export function playStep(g: Graph, bar: number, s: number, t0: number) {
   const step = STEP_SEC;
-  const sect = sectionOf(bar);
+  const t = t0 + (s % 2 === 1 ? SWING * step : 0);
+  const lv = levelOf(bar);
+  const prev = bar >= SLOT_BARS ? levelOf(bar - SLOT_BARS) : lv;
+  const next = levelOf(Math.min(BARS - 1, bar + SLOT_BARS));
+  const firstBar = bar % SLOT_BARS === 0, lastBar = bar % SLOT_BARS === SLOT_BARS - 1;
   const ci = bar % 4, ch = CHORDS[ci], root = ROOTS[ci];
-  const drop2 = bar >= 40;
+  const pick = (i: number) => ch[((i % ch.length) + ch.length) % ch.length];
 
-  const pad = (vol: number, lp0: number, lp1: number, len: number) =>
-    ch.forEach((m, i) => tone(g, t, len, mtof(m), { vol, lp0, lp1, detune: [-7, 7], pan: i % 2 ? 0.3 : -0.3, atk: 0.2, rel: 0.4 }));
-  const bass = (off: number, lenSteps: number, vol: number, lp0 = 1100) =>
-    tone(g, t, step * lenSteps, mtof(root + off), { vol, lp0, lp1: 260, q: 4, atk: 0.005, rel: 0.05 });
-
-  // ── intro: 12 bars, three layers of rising energy
-  if (sect === 'intro') {
-    if (s === 0) pad(0.026 + bar * 0.002, 500, 900 + bar * 90, 16 * step);
-    if (bar >= 4 && s % 4 === 2) hat(g, t, 0.35 + (bar - 4) * 0.05, true);
-    if (bar >= 6 && (s === 0 || s === 8)) kick(g, t, 0.5 + (bar - 6) * 0.08);
-    if (bar >= 8 && s % 2 === 1) hat(g, t, 0.18, false, -0.2);
-    if (bar >= 8 && s === 0) bass(0, 6, 0.1, 700);
-    if (bar >= 10 && (s === 3 || s === 10)) ch.forEach((m, i) => tone(g, t, step * 0.9, mtof(m + 12), { type: 'square', vol: 0.012, lp0: 2600, lp1: 1300, atk: 0.003, rel: 0.1, pan: i % 2 ? 0.4 : -0.4, send: 0.3 }));
-    return;
+  // ── slide changes: a crash (and a thump or a boom) when the energy lifts, a riser into it
+  if (firstBar && s === 0 && bar > 0 && lv > prev) {
+    crash(g, t0);
+    if (lv - prev >= 2) impact(g, t0, 0.8); else kick(g, t0, 1);
   }
+  if (lastBar && s === 8 && next > lv) riser(g, t0, 8 * step);
+  if (lastBar && s >= 12) snare(g, t, next < lv ? 0.18 : 0.3 + (s - 12) * 0.14, 230, 0.08); // fill, never silence
+  if (lastBar && s === 14 && next - lv >= 2) tom(g, t, 200, 0.7);
 
-  // ── breakdown: the drums drop out, pads and stabs breathe
-  if (sect === 'break') {
-    if (s === 0) {
-      pad(0.03, 1400, 2200, 16 * step);
-      ch.forEach((m) => tone(g, t, 16 * step, mtof(m + 12), { vol: 0.012, lp0: 1800, detune: [-9, 9], atk: 0.3, rel: 0.4, pan: 0.4 }));
-      bass(0, 8, 0.12, 700);
-    }
-    if (s % 4 === 2) hat(g, t, 0.5, true, 0.25);
-    if (s % 2 === 1) hat(g, t, 0.16, false, -0.2);
-    if (s === 3 || s === 10) ch.forEach((m) => tone(g, t, step * 0.9, mtof(m + 12), { type: 'square', vol: 0.016, lp0: 2600, lp1: 1300, atk: 0.003, rel: 0.1, send: 0.45, pan: s === 3 ? -0.3 : 0.3 }));
-    if (bar === 35 && s >= 8) { // kicks creeping back in
-      if (s % 4 === 0) kick(g, t, 0.55 + (s - 8) * 0.06);
-      if (s >= 12) snare(g, t, 0.35, 230, 0.07);
-    }
-    return;
-  }
+  const rhodes = (vol: number, len: number) => ch.forEach((m, i) => {
+    tone(g, t, len, mtof(m), { type: 'triangle', vol, lp0: 2600, atk: 0.01, rel: 0.5, detune: [-5, 5], pan: (i - 1.5) * 0.25 });
+    tone(g, t, 0.35, mtof(m + 12), { type: 'sine', vol: vol * 0.5, atk: 0.002, rel: 0.2 });
+  });
+  const wah = (m: number, vol: number) =>
+    tone(g, t, step * 0.55, mtof(m), { vol, lp0: 500, lp1: 3400, q: 7, atk: 0.003, rel: 0.04, pan: -0.3, detune: [-3, 3] });
 
-  // ── builds: two quiet bars of groove, then a two-bar roll and a silent beat
-  if (sect === 'build') {
-    const rollFrom = bar >= 36 ? 38 : 14;
-    const pre = bar < rollFrom;
-    const gap = bar === rollFrom + 1 && s >= 12;
-    if (s === 0) pad(0.03, pre ? 700 : 1800, pre ? 1800 : 5600, 16 * step);
-    // the riser climbs so it peaks right as the silent beat begins
-    if (s === 0 && bar === 12) riser(g, t, 60 * step); // long climb through build 1
-    if (s === 0 && bar === 38) riser(g, t, 28 * step); // shorter one into the final drop
-    if (gap) { if (s === 12) suckBack(g, t); return; }
-    if (pre) {
-      if (s % 8 === 0) kick(g, t, 0.75 + (bar - (rollFrom - 2)) * 0.1);
-      if (s % 2 === 0) hat(g, t, 0.4 + (bar - (rollFrom - 2)) * 0.12 + s * 0.008);
-      if (s % 4 === 2) hat(g, t, 0.5, true);
-    } else {
-      if (bar === rollFrom + 1 && s % 4 === 0) kick(g, t, 0.9);
-      if (bar === rollFrom && s % 8 === 0) kick(g, t, 0.8);
-      if (s % 2 === 0) hat(g, t, 0.5 + (bar - rollFrom) * 0.2 + s * 0.008);
-      snareRoll(g, t, bar, s, rollFrom);
-    }
-    return;
-  }
+  if (s === 0) rhodes(lv >= 3 ? 0.028 : 0.034, 16 * step);
+  if (s % 2 === 1) noiseHit(g, t, 'highpass', 9500, 0.06 + lv * 0.004, 0.05, 0.7, 0.35); // tambourine
 
-  // ── DROP
-  if (s === 0 && (bar === DROP_BARS[0] || bar === DROP_BARS[1])) impact(g, t, bar === DROP_BARS[1] ? 1.1 : 1);
-  const phraseEnd = bar % 4 === 3;
-  if (s % 4 === 0) kick(g, t, 1);
-  if (s === 4 || s === 12) clap(g, t, 1);
-  if (phraseEnd && s > 12) snare(g, t, 0.3 + (s - 12) * 0.14, 230, 0.08); // fill into the next phrase
-  if (s % 4 === 2) hat(g, t, 0.9, true, 0.25);
-  if (s % 2 === 1) hat(g, t, 0.28, false, -0.2);
+  if (lv >= 2) {
+    hat(g, t, s % 4 === 0 ? 0.7 : s % 2 === 0 ? 0.48 : 0.26, false, s % 2 ? -0.25 : 0.25);
+    if (s === 0 || s === 8 || (s === 6 && bar % 2 === 0) || (s === 11 && bar % 2 === 1)) kick(g, t, 1);
+    for (const [bs, off, len, v] of BASS_LINE)
+      if (bs === s && (lv >= 3 || off === 0 || off === 7))
+        tone(g, t, step * len, mtof(root + off), { vol: v, lp0: 1900, lp1: 240, q: 5, atk: 0.003, rel: 0.04 });
+  } else if (s % 4 === 0) kick(g, t, 0.6);
 
-  // octave-jumping disco bass
-  const o8 = s % 4 === 0 ? 0 : s % 4 === 2 ? 12 : null;
-  if (o8 !== null) bass(o8, 1.6, 0.2);
-  if (s === 7 || s === 15) bass(7, 0.8, 0.12, 900);
-  if (drop2 && phraseEnd && s === 13) bass(10, 0.7, 0.14, 900); // walk-up
-
-  // bright stabs + string bed
-  if (s === 3 || s === 6 || s === 10 || s === 14)
-    ch.forEach((m, i) => tone(g, t, step * 0.9, mtof(m + 12), { type: 'square', vol: drop2 ? 0.032 : 0.028, lp0: 3400, lp1: 1400, atk: 0.003, rel: 0.05, pan: i % 2 ? 0.4 : -0.4, send: 0.25 }));
-  if (s === 0)
-    ch.forEach((m, i) => tone(g, t, 16 * step, mtof(m + 12), { vol: drop2 ? 0.02 : 0.016, lp0: 2600, detune: [-9, 9], atk: 0.15, rel: 0.3, pan: i % 2 ? 0.5 : -0.5 }));
-
-  // the hook, doubled an octave up in the final drop
-  const note = HOOK_BARS[bar]?.[s];
-  if (note !== undefined) {
-    tone(g, t, step * 1.5, mtof(note), { vol: 0.07, lp0: 4800, lp1: 1800, atk: 0.004, rel: 0.12, send: 0.5, detune: [-5, 5] });
-    if (drop2) tone(g, t, step * 1.5, mtof(note + 12), { type: 'square', vol: 0.02, lp0: 5200, lp1: 2200, atk: 0.004, rel: 0.1, send: 0.5, pan: 0.3 });
-  }
+  if (lv >= 3 && (s === 4 || s === 12)) clap(g, t, 1.05);
+  if (lv >= 4 && (s === 7 || s === 10 || s === 15)) snare(g, t, 0.2, 240, 0.07);
+  if (lv >= 3 && s === 14) hat(g, t, 0.9, true);
+  if (lv >= 3 && !(lastBar && s >= 12) && (s === 2 || s === 5 || s === 7 || s === 10 || s === 13 || s === 15)) wah(pick(s) + 12, 0.024 + lv * 0.003);
+  if (lv >= 5 && (s === 0 || s === 6 || s === 9))
+    [0, 12].forEach((o, i) => ch.slice(1).forEach((m) =>
+      tone(g, t, step * 1.1, mtof(m + 12 + o), { vol: i ? 0.014 : 0.028, lp0: 3000, lp1: 1100, atk: 0.008, rel: 0.1, detune: [-10, 10], send: 0.3, pan: 0.15 })));
 }
