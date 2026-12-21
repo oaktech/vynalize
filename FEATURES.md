@@ -237,7 +237,7 @@ Twelve built-in visualizations, all reactive to live audio:
 
 - Story-style year-one recap at `/wrapped` (Dec 20, 2026 – Jan 15, 2027; window set in `components/wrapped/config.ts`)
 - Community-wide aggregates from `GET /api/wrapped` (cached hourly); falls back to seeded demo numbers without a database (`?demo` forces them)
-- Original generated soundtrack ("The First Spin": warm vinyl-crackle funk, 108 BPM, Web Audio — no samples or licensing) behind a "Drop the needle" start screen; it builds in layers with the story and has a mute button
+- Original generated soundtrack ("The First Spin": disco-funk at 118 BPM with vinyl crackle, Web Audio — no samples or licensing) behind a "Drop the needle" start screen. Each slide owns exactly four bars of a 52-bar arrangement, so the story and music stay locked: the intro layers up, the top-songs countdown builds into the first drop on "Song of the year", a breakdown and second build lead to the big drop on "Biggest day", and the last slide loops. Tapping ahead or back jumps the music to that slide's section on the next beat. Mute button; works with an iPhone's silent switch on
 - Real visualizers play behind each slide, driven by the live soundtrack (or a synthetic signal when sound is off or unsupported); disabled for reduced-motion and low-power mode
 - Per-slide share cards (1080x1920 PNG) via the native share sheet or download
 - Start screen and leaderboard links disappear automatically after the window closes

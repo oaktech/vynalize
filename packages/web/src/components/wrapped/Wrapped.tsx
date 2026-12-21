@@ -7,9 +7,11 @@ import { cardSpec } from './shareSpec';
 import { shareCard } from './shareCard';
 import Backdrop from './Backdrop';
 import { createMusic, type Music } from './music';
+import { SLOT_BARS, SLOT_MS } from './score';
 import { Vinyl } from './parts';
 
-const SLIDE_MS = 8000;
+// one slide = exactly four bars of the soundtrack, so slides and music stay locked together
+const SLIDE_MS = SLOT_MS;
 
 function useWrappedData() {
   const [data, setData] = useState<WrappedData | null>(null);
@@ -71,38 +73,71 @@ export default function Wrapped() {
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const lastNav = useRef(0);
   const go = useCallback((n: number) => {
+    lastNav.current = performance.now();
     setIdx(Math.min(Math.max(n, 0), SLIDES.length - 1));
     setTick((t) => t + 1);
   }, []);
 
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
-    if (!live || paused || sharing || !data || idx >= SLIDES.length - 1) return;
-    const t = window.setTimeout(() => go(idx + 1), SLIDE_MS);
-    return () => window.clearTimeout(t);
-  }, [live, idx, paused, sharing, data, tick, go]);
+    const onVis = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  const halted = paused || sharing || hidden;
 
-  // the soundtrack follows the story: layers change with each slide
+  // With music, the music is the clock: the story advances the moment the soundtrack crosses into
+  // the next slide's four bars. (A wall-clock timer drifts ~70ms per slide, which would put the
+  // big drop a second ahead of its slide.) Pausing the context pauses both together. Right after a
+  // manual jump we wait for the music to follow before listening again.
   useEffect(() => {
-    if (!live) return;
-    music.current?.setSection({ energy: SLIDES[idx].energy, crash: SLIDES[idx].crash });
+    const m = music.current;
+    if (!live || !m || halted || !data || idx >= SLIDES.length - 1) return;
+    const id = window.setInterval(() => {
+      if (performance.now() - lastNav.current < 1200) return;
+      if (Math.floor(m.playingBar() / SLOT_BARS) === idx + 1) go(idx + 1);
+    }, 25);
+    return () => window.clearInterval(id);
+  }, [live, idx, halted, data, go]);
+
+  // Without sound there is no music clock: a pausable timer banks the time left when paused.
+  const clock = useRef({ startedAt: 0, remaining: SLIDE_MS });
+  useEffect(() => { clock.current = { startedAt: 0, remaining: SLIDE_MS }; }, [idx, tick]);
+  useEffect(() => {
+    if (!live || music.current || halted || !data || idx >= SLIDES.length - 1) return;
+    clock.current.startedAt = performance.now();
+    const t = window.setTimeout(() => go(idx + 1), clock.current.remaining);
+    return () => {
+      window.clearTimeout(t);
+      clock.current.remaining = Math.max(0, clock.current.remaining - (performance.now() - clock.current.startedAt));
+    };
+  }, [live, idx, halted, data, tick, go]);
+
+  // the soundtrack follows the story: each slide owns four bars of the arrangement
+  useEffect(() => {
+    if (live) music.current?.setSlide(idx);
   }, [live, idx]);
 
   // hold-to-pause / sharing / hidden tab all pause the music too
   useEffect(() => {
-    const sync = () => (paused || sharing || document.hidden ? music.current?.pause() : music.current?.resume());
-    sync();
-    document.addEventListener('visibilitychange', sync);
-    return () => document.removeEventListener('visibilitychange', sync);
-  }, [paused, sharing]);
+    if (halted) music.current?.pause(); else music.current?.resume();
+  }, [halted]);
 
   useEffect(() => () => { music.current?.stop(); music.current = null; }, []);
 
   const begin = async (sound: boolean) => {
     const m = createMusic();
+    let wait = 0;
     if (m) {
-      try { await m.start(!sound, { energy: SLIDES[0].energy }); music.current = m; } catch { m.stop(); }
+      try {
+        wait = await m.start(!sound); // ms until bar 0 — start the story on the downbeat
+        music.current = m;
+        if (new URLSearchParams(window.location.search).has('debug')) (window as unknown as { __wm: Music }).__wm = m;
+      } catch { m.stop(); }
     }
+    if (wait > 0) await new Promise((r) => window.setTimeout(r, wait));
     setMuted(!sound);
     setTick((t) => t + 1);
     setLive(true);
@@ -166,12 +201,12 @@ export default function Wrapped() {
             <div key={s.id} className="h-[3px] flex-1 rounded-full bg-[#f7ecd9]/20 overflow-hidden">
               <div
                 key={i === idx ? `a${tick}` : `s${i}`}
-                className={i === idx && !paused ? 'wr-progress' : ''}
+                className={i === idx ? 'wr-progress' : ''}
                 style={{
                   height: '100%', background: slide.accent,
                   width: i < idx ? '100%' : i === idx ? undefined : '0%',
                   animationDuration: `${SLIDE_MS}ms`,
-                  animationPlayState: paused ? 'paused' : 'running',
+                  animationPlayState: halted ? 'paused' : 'running',
                 }}
               />
             </div>
@@ -202,7 +237,7 @@ export default function Wrapped() {
           onPointerLeave={() => { if (holdTimer.current) window.clearTimeout(holdTimer.current); setPaused(false); }} />
 
         {/* content */}
-        <div key={slide.id} className={`absolute inset-0 z-20 pointer-events-none flex flex-col ${slide.align === 'end' ? 'justify-end pb-14' : 'justify-center pb-10'} px-7 pt-12 overflow-y-auto wr-slide [text-shadow:0_1px_14px_rgba(0,0,0,.55)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
+        <div key={slide.id} data-slide={idx} className={`absolute inset-0 z-20 pointer-events-none flex flex-col ${slide.align === 'end' ? 'justify-end pb-14' : 'justify-center pb-10'} px-7 pt-12 overflow-y-auto wr-slide [text-shadow:0_1px_14px_rgba(0,0,0,.55)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
           onClick={(e) => { if ((e.target as HTMLElement).closest('[data-replay]')) go(0); }}>
           {slide.render(data)}
         </div>
