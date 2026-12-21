@@ -6,6 +6,20 @@ const LOOKAHEAD = 0.18; // seconds scheduled ahead
 const TICK_MS = 40;
 const BINS = 1024;
 
+/** One second of silence as a WAV blob URL. */
+function silentWavUrl(): string {
+  const rate = 8000, n = rate;
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const w = (o: number, str: string) => [...str].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  w(36, 'data'); v.setUint32(40, n, true);
+  new Uint8Array(buf, 44).fill(128); // 8-bit PCM silence
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+
 export interface Section { energy: number; crash?: boolean }
 
 /**
@@ -27,10 +41,28 @@ export class Music {
   private stopCrackle: (() => void) | null = null;
   private freq = new Uint8Array(BINS);
   private time = new Uint8Array(BINS * 2);
+  private keepAlive: HTMLAudioElement | null = null;
+  private keepAliveUrl = '';
 
   constructor() {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) throw new Error('Web Audio unavailable');
+    // iPhones silence Web Audio when the ringer switch is off (it counts as "ambient" sound).
+    // Declaring this page as media playback — and keeping a silent <audio> element playing —
+    // makes the browser treat it like a video, which ignores the switch.
+    try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = 'playback';
+    } catch { /* unsupported */ }
+    try {
+      this.keepAliveUrl = silentWavUrl();
+      const el = document.createElement('audio');
+      el.setAttribute('playsinline', '');
+      el.loop = true;
+      el.src = this.keepAliveUrl;
+      void el.play().catch(() => { /* still fine: Web Audio plays on non-iOS */ });
+      this.keepAlive = el;
+    } catch { /* ignore */ }
     this.ctx = new Ctor();
     this.mute = this.ctx.createGain();
     this.mute.connect(this.ctx.destination);
@@ -59,6 +91,10 @@ export class Music {
   setSection(s: Section) { this.pending = s; }
 
   setMuted(m: boolean, immediate = false) {
+    if (!m) { // coming from a tap: make sure the audio session and context are awake
+      void this.keepAlive?.play().catch(() => {});
+      void this.ctx.resume();
+    }
     const t = this.ctx.currentTime;
     this.mute.gain.cancelScheduledValues(t);
     if (immediate) this.mute.gain.setValueAtTime(m ? 0 : 1, t);
@@ -72,6 +108,8 @@ export class Music {
     window.clearInterval(this.timer);
     cancelAnimationFrame(this.raf);
     this.stopCrackle?.();
+    if (this.keepAlive) { this.keepAlive.pause(); this.keepAlive.removeAttribute('src'); this.keepAlive.load(); }
+    if (this.keepAliveUrl) URL.revokeObjectURL(this.keepAliveUrl);
     audioRef.features = null; audioRef.isBeat = false; audioRef.bpm = 0;
     void this.ctx.close();
   }
