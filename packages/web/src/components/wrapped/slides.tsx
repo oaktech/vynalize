@@ -91,7 +91,6 @@ export const SLIDES: Slide[] = [
         <Rise i={2}><Kicker color="#ff3df2">The first spin · 2026</Kicker></Rise>
         <Rise i={3}><Big>Vynalize<br />Wrapped</Big></Rise>
         <Rise i={5}><p className={`${dim} mt-5 max-w-xs`}>One year. Every needle drop. Here's what the world played.</p></Rise>
-        <Rise i={7}><p className="mt-8 text-xs uppercase tracking-[0.3em] text-[#f7ecd9]/40 wr-blink">Tap to continue →</p></Rise>
       </div>
     ),
   },
