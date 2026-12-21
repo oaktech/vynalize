@@ -310,9 +310,16 @@ export const SLIDES: Slide[] = [
       <div className="text-center">
         <Rise><Kicker color="#ffd23d">Biggest day ever</Kicker></Rise>
         <Rise i={1}>
-          <div className="font-black leading-none text-[#ffd23d]" style={{ fontSize: 'clamp(2.8rem, 14vw, 5.5rem)', textShadow: '0 0 40px #ffd23d66' }}>
-            {longDate(d.peak.day)}
-          </div>
+          {(() => {
+            // month over day, so even "September 30" fits a phone-width slide
+            const [month, day] = longDate(d.peak.day).split(' ');
+            return (
+              <div className="text-[#ffd23d]" style={{ textShadow: '0 0 40px #ffd23d66' }}>
+                <div className="font-black uppercase tracking-[0.12em] leading-none" style={{ fontSize: 'clamp(1.6rem, 8vw, 2.4rem)' }}>{month}</div>
+                <div className="font-black leading-[0.9]" style={{ fontSize: 'clamp(5rem, 28vw, 9rem)' }}>{day}</div>
+              </div>
+            );
+          })()}
         </Rise>
         <Rise i={2}><p className="text-xl mt-4 text-[#f7ecd9]"><b>{fmt(d.peak.plays)}</b> spins in a single day.</p></Rise>
         <Rise i={4}><p className={`${dim} mt-6`}>The song of the day was</p></Rise>
