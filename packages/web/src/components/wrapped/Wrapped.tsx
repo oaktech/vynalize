@@ -29,10 +29,10 @@ function useWrappedData() {
   return data;
 }
 
-function Gate({ onStart }: { onStart: (sound: boolean) => void }) {
+function Gate({ onStart, scale }: { onStart: (sound: boolean) => void; scale: number }) {
   return (
-    <div className="absolute inset-0 z-40 flex flex-col items-center justify-center text-center px-8"
-      style={{ background: 'radial-gradient(ellipse at 50% 30%, #4a1d33 0%, #1a0b10 55%, #0d0806 100%)' }}>
+    <div className="absolute inset-0 z-40 flex flex-col items-center justify-center text-center px-8 font-display"
+      style={{ zoom: scale, background: 'radial-gradient(ellipse at 50% 30%, #4a1d33 0%, #1a0b10 55%, #0d0806 100%)' }}>
       <Vinyl art={null} size={230} accent="#ff3df2" />
       <div className="uppercase tracking-[0.3em] text-[11px] text-[#ff3df2] mt-8 mb-3">The first spin · 2026</div>
       <h1 className="font-black leading-[0.95] text-[#f7ecd9]" style={{ fontSize: 'clamp(2.2rem, 9vw, 3.4rem)' }}>Vynalize<br />Wrapped</h1>
@@ -61,6 +61,12 @@ function Farewell() {
   );
 }
 
+/** 1 on phones; up to 1.6 on large windows so type and artwork grow with the screen. */
+function stageScale(): number {
+  if (window.innerWidth < 768) return 1;
+  return Math.min(1.6, Math.max(1, window.innerHeight / 800, Math.min(window.innerWidth / 1000, 1.25)));
+}
+
 export default function Wrapped() {
   const data = useWrappedData();
   const [idx, setIdx] = useState(0);
@@ -73,6 +79,14 @@ export default function Wrapped() {
   const music = useRef<Music | null>(null);
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // on laptops and desktops the story column is scaled up so it isn't a small phone floating in the window
+  const [scale, setScale] = useState(() => stageScale());
+  useEffect(() => {
+    const on = () => setScale(stageScale());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
 
   const lastNav = useRef(0);
   const go = useCallback((n: number) => {
@@ -195,10 +209,17 @@ export default function Wrapped() {
   };
 
   return (
-    <div className="w-screen h-dvh flex items-center justify-center bg-[#0d0806] overflow-hidden select-none">
-      <div className="relative h-full w-full max-w-[460px] sm:max-h-[860px] sm:rounded-3xl overflow-hidden font-display"
-        style={{ background: slide.bg, transition: 'background 600ms' }}>
-        {live && <Backdrop mode={slide.viz} accent={slide.accent} opacity={slide.vizOpacity} synthetic={!music.current} shiftY={slide.vizShift} />}
+    <div className="relative w-screen h-dvh flex justify-center bg-[#0d0806] overflow-hidden select-none"
+      style={{ background: slide.bg, transition: 'background 600ms' }}>
+      {/* the colour wash and visualizer fill the whole window; the story itself is a phone-width column, scaled up on big screens */}
+      {live && <Backdrop mode={slide.viz} accent={slide.accent} opacity={slide.vizOpacity} synthetic={!music.current} shiftY={slide.vizShift} />}
+
+      {/* tap layer: anywhere on the screen (left third goes back, the rest forward) */}
+      <div className="absolute inset-0 z-10" onPointerDown={down} onPointerUp={up}
+        onPointerLeave={() => { if (holdTimer.current) window.clearTimeout(holdTimer.current); setPaused(false); }} />
+
+      <div className="relative z-20 w-full max-w-[460px] overflow-hidden font-display pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto"
+        style={{ zoom: scale, height: `calc(100dvh / ${scale})` }}>
 
         {/* progress segments */}
         <div className="absolute top-3 left-3 right-3 z-20 flex gap-1">
@@ -235,18 +256,14 @@ export default function Wrapped() {
           <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-[#f7ecd9] text-black text-sm font-semibold wr-rise">{toast}</div>
         )}
 
-        {!live && <Gate onStart={begin} />}
-
-        {/* tap layer */}
-        <div className="absolute inset-0 z-10" onPointerDown={down} onPointerUp={up}
-          onPointerLeave={() => { if (holdTimer.current) window.clearTimeout(holdTimer.current); setPaused(false); }} />
-
         {/* content */}
         <div key={slide.id} data-slide={idx} className={`absolute inset-0 z-20 pointer-events-none flex flex-col ${slide.align === 'end' ? 'justify-end pb-14' : 'justify-center pb-10'} px-7 pt-12 overflow-y-auto wr-slide [text-shadow:0_1px_14px_rgba(0,0,0,.55)] [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
           onClick={(e) => { if ((e.target as HTMLElement).closest('[data-replay]')) go(0); }}>
           {slide.render(data)}
         </div>
       </div>
+
+      {!live && <Gate onStart={begin} scale={scale} />}
     </div>
   );
 }
