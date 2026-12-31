@@ -8,7 +8,7 @@ import { cacheGet, cacheSet } from '../services/cache.js';
  */
 export const wrappedRouter = Router();
 
-const CACHE_KEY = 'wrapped:v1';
+const CACHE_KEY = 'wrapped:v2';
 const CACHE_TTL = 60 * 60;
 
 async function build() {
@@ -60,6 +60,12 @@ async function build() {
     FROM totals t JOIN ranked r ON r.country = t.country AND r.rn = 1
     ORDER BY t.plays DESC LIMIT 10`);
 
+  // every country, for the globe
+  const countries = await q(`
+    SELECT country, COUNT(*)::int AS plays
+    FROM song_plays WHERE country IS NOT NULL
+    GROUP BY country ORDER BY plays DESC`);
+
   const months = await q(`
     SELECT TO_CHAR(DATE_TRUNC('month', played_at AT TIME ZONE 'UTC'), 'YYYY-MM') AS month,
            COUNT(*)::int AS plays
@@ -107,6 +113,7 @@ async function build() {
     topArtists,
     topGenres,
     topCountries,
+    countries,
     months,
     heat,
     peak,
