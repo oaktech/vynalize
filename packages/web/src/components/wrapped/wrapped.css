@@ -1,0 +1,26 @@
+@font-face { font-family: 'Bagel Fat One'; src: url('../../assets/wrapped/bagel-fat-one-latin.woff2') format('woff2'); font-display: block;
+  unicode-range: U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212; }
+@font-face { font-family: 'Bagel Fat One'; src: url('../../assets/wrapped/bagel-fat-one-latin-ext.woff2') format('woff2'); font-display: block;
+  unicode-range: U+174-178, U+237, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+20A9; }
+
+/* Every animation is paused and positioned by --t (seconds into the scene), so the type can be
+   paused, scrubbed and exported exactly like the dots. */
+.wf { --t: 0; }
+.wf-fat { font-family: 'Bagel Fat One', Inter, system-ui, sans-serif; font-weight: 400; line-height: .96; letter-spacing: -.012em; }
+.wf-line { display: block; overflow: hidden; padding: .06em .08em .16em; margin: -.06em -.08em -.16em; white-space: nowrap; }
+.wf-line > span { display: inline-block; animation: wf-up .5s cubic-bezier(.16,1,.3,1) both paused; animation-delay: calc((var(--in) - var(--t)) * 1s); transform-origin: 0 100%; }
+.wf-pop { animation: wf-pop .5s cubic-bezier(.2,1.5,.4,1) both paused; animation-delay: calc((var(--in) - var(--t)) * 1s); }
+.wf-fade { animation: wf-fade .4s ease-out both paused; animation-delay: calc((var(--in) - var(--t)) * 1s); }
+.wf-turn { animation: wf-turn 3.2143s linear infinite paused; animation-delay: calc(var(--t) * -1s); }
+.wf-out { animation: wf-out .22s cubic-bezier(.6,0,.9,.4) both paused; animation-delay: calc((var(--off) - var(--t)) * 1s); }
+@keyframes wf-up { from { transform: translateY(112%) rotate(5deg); } to { transform: none; } }
+@keyframes wf-pop { from { transform: scale(0); } to { transform: none; } }
+@keyframes wf-fade { from { opacity: 0; transform: translateY(.5em); } to { opacity: 1; transform: none; } }
+@keyframes wf-turn { to { transform: rotate(360deg); } }
+@keyframes wf-out { from { opacity: 1; transform: none; visibility: visible; } to { opacity: 0; transform: translateY(-.4em); visibility: hidden; } }
+.wf button:focus-visible, .wf a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) {
+  .wf-line > span, .wf-pop { animation-name: wf-calm; animation-timing-function: ease-out; }
+  .wf-turn { animation: none; }
+  @keyframes wf-calm { from { opacity: 0; } to { opacity: 1; } }
+}

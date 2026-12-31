@@ -235,9 +235,11 @@ Twelve built-in visualizations, all reactive to live audio:
 
 ## Vynalize Wrapped (limited run)
 
-- Story-style year-one recap at `/wrapped` (Dec 20, 2026 – Jan 15, 2027; window set in `components/wrapped/config.ts`)
-- Community-wide aggregates from `GET /api/wrapped` (cached hourly); falls back to seeded demo numbers without a database (`?demo` forces them)
-- Original generated soundtrack ("The First Spin": swung funk at 112 BPM with vinyl crackle, Web Audio — no samples or licensing) behind a "Drop the needle" start screen. Each slide owns exactly four bars of a 52-bar arrangement, so the story and music stay locked. The groove starts in bar one and never stops: every slide has an energy level that adds layers (kick/bass → claps/wah → ghost snares → brass), with crashes, risers and snare fills at slide changes instead of silence, peaking on "Song of the year" and "Biggest day"; the last slide loops. Tapping ahead or back jumps the music to that slide on the next beat. Mute button; works with an iPhone's silent switch on
-- Real visualizers play behind each slide, driven by the live soundtrack (or a synthetic signal when sound is off or unsupported); disabled for reduced-motion and low-power mode
-- Per-slide share cards (1080x1920 PNG) via the native share sheet or download
+- A two-minute film at `/wrapped` (Dec 20, 2026 – Jan 15, 2027; window set in `components/wrapped/config.ts`). One dot per song played this year: they start as a record, rearrange into each fact (months, hours of the day, a globe, genres, an artist race, the top five, every one-play song) and end as the Vynalize logo, which winks
+- Community-wide aggregates from `GET /api/wrapped` (cached hourly); in local development it falls back to a snapshot of real numbers (`?demo` forces them)
+- Separate compositions for phones and laptops, chosen by window shape
+- Original soundtrack (`scripts/wrapped/soundtrack.py`: swung funk at 112 BPM, synthesized, no samples or licensing), shipped as an MP3. The film's clock is the audio clock, every scene starts on a bar line, and the last four bars loop. Works with an iPhone's silent switch on; plays without sound if audio is unavailable
+- Tap or arrow keys to step, hold or space to pause, mute, and a share card (1080x1920 PNG) for every scene
+- Respects reduced motion; if WebGL is unavailable the type still tells the story
+- `scripts/wrapped/render-film.cjs` exports the film as an MP4 at any size
 - Start screen and leaderboard links disappear automatically after the window closes
