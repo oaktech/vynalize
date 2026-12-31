@@ -303,7 +303,7 @@ export function buildFormations(d: WrappedData, L: Layout, art: { top: HTMLImage
   function yearDots(peak: boolean): Build {
     const g = yearGrid(d, L), b = new Build(N), r = rand(2), pk = d.months.findIndex((m) => d.peak.day.startsWith(m.month)), squash = peak ? 0.42 : 1, max = loudestMonth(d).index;
     let hot = 0; const nHot = peak ? cnt(d.peak.plays) : 0;
-    const Rb = Math.min(w * 0.40, h * (L.wide ? 0.25 : 0.145)), bx = L.wide ? L.cx : 0, by = L.wide ? -h * 0.16 : h * 0.02, rb = Rb / Math.sqrt(Math.max(1, nHot));
+    const Rb = Math.min(w * 0.40, h * (L.wide ? 0.25 : 0.125)), bx = L.wide ? L.cx : 0, by = L.wide ? -h * 0.16 : h * 0.05, rb = Rb / Math.sqrt(Math.max(1, nHot));
     d.months.forEach((m, k) => {
       const n = cnt(m.plays);
       for (let i = 0; i < n; i++) {
