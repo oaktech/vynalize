@@ -181,7 +181,7 @@ export const SCENE_VIEW: Record<SceneId, { under?: (c: Ctx) => ReactNode; over: 
   once: {
     over: ({ d, L }) => (
       <>
-        <Beat L={L} off={BAR * 2 - 0.2}><Head L={L} text={`${songs(d.oneSpinWonders)} were played exactly once.`} at={0.2} max={4} /></Beat>
+        <Beat L={L} off={BAR * 2 - 0.2}><Set L={L} lines={[songs(d.oneSpinWonders), 'were played', 'exactly once.']} at={0.2} /></Beat>
         <Beat L={L}><Set L={L} lines={['If one of them', 'was yours,', 'it’s up here.']} at={BAR * 2} /></Beat>
       </>
     ),
